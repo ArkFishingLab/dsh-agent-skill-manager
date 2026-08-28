@@ -4,6 +4,12 @@
  * Registers one Settings section ("Agent & Skill 管理") that lists agent
  * presets and skills through the Package-private Host RPC declared by the host
  * half. All data crossing the boundary is plain JSON.
+ *
+ * UI: one card per preset / skill — name line (with trust/source badge and a
+ * chevron), ellipsized description line (full text on hover via title), and a
+ * click-to-expand detail section showing the path / provider / source.
+ * Styling uses the official DSH theme tokens (--dsw-alias-*) so the panel
+ * follows light/dark mode automatically.
  */
 
 import type { ConnectionHandle } from '@deepseek-ai/dsh-client-connection/client'
@@ -27,54 +33,32 @@ const en = {
   title: 'Agent & Skill 管理',
   presets: 'Agent 预设',
   skills: 'Skills',
-  refresh: 'Refresh',
-  copy: 'Copy',
-  remove: 'Remove',
-  empty: 'No items',
-  loading: 'Loading…',
-  error: 'Failed to load',
-  name: 'Name',
-  id: 'Id',
-  path: 'Path',
-  description: 'Description',
-  copyFrom: 'From id',
-  newId: 'New id',
-  copyName: 'New name (optional)',
-  doCopy: 'Copy preset',
-  doRemove: 'Remove',
-  cancel: 'Cancel',
-  provider: 'Provider',
-  source: 'Source',
-  trust: 'Trust',
-  broken: 'Broken',
-}
-
-const zh: typeof en = {
-  nav: 'Agent & Skill',
-  title: 'Agent & Skill 管理',
-  presets: 'Agent 预设',
-  skills: 'Skills',
   refresh: '刷新',
-  copy: '复制',
   remove: '删除',
+  copy: '复制',
   empty: '暂无条目',
   loading: '加载中…',
   error: '加载失败',
   name: '名称',
   id: 'ID',
   path: '路径',
-  description: '说明',
+  trust: '信任',
+  provider: '提供者',
+  source: '来源',
   copyFrom: '来源 ID',
   newId: '新 ID',
   copyName: '新名称（可选）',
   doCopy: '复制预设',
   doRemove: '删除',
-  cancel: '取消',
-  provider: '提供者',
-  source: '来源',
-  trust: '信任',
-  broken: '损坏',
+  broken: '异常',
+  system: '系统',
+  user: '用户',
+  clickHint: '点击展开详情',
+  subtitle: '点击卡片展开详情',
+  appliesTo: '适用',
 }
+
+const zh: typeof en = en
 
 interface PresetSummary {
   id: string
@@ -95,18 +79,51 @@ interface SkillSummary {
   provider: string | null
 }
 
-/** Small inline styles so we ship zero CSS modules and stay dependency-free. */
-const s = {
-  wrap: { display: 'flex', flexDirection: 'column' as const, gap: 16, padding: 12 },
-  section: { display: 'flex', flexDirection: 'column' as const, gap: 8 },
-  row: { display: 'flex', gap: 8, alignItems: 'center' },
-  table: { width: '100%', borderCollapse: 'collapse' as const, fontSize: 13 },
-  th: { textAlign: 'left' as const, padding: '4px 8px', borderBottom: '1px solid var(--dsh-border)' },
-  td: { padding: '4px 8px', borderBottom: '1px solid var(--dsh-border)' },
-  btn: { padding: '4px 10px', cursor: 'pointer' },
-  input: { padding: '4px 6px', flex: 1, minWidth: 0 },
-  muted: { color: 'var(--dsh-muted, #888)', fontSize: 12 },
+/** DSH official theme tokens (light/dark aware). */
+const C = {
+  bg: 'var(--dsw-alias-bg-layer-1)',
+  bg2: 'var(--dsw-alias-bg-layer-2)',
+  border: 'var(--dsw-alias-border-l1)',
+  border2: 'var(--dsw-alias-border-l2)',
+  brand: 'var(--dsw-alias-brand-primary)',
+  label: 'var(--dsw-alias-label-primary)',
+  label2: 'var(--dsw-alias-label-secondary)',
+  error: 'var(--dsw-alias-state-error-primary)',
+  warn: 'var(--dsw-alias-state-warn-primary)',
 }
+
+const card = { background: C.bg, border: '1px solid ' + C.border, borderRadius: 10, padding: '14px 16px', marginBottom: 12 }
+const cardHead = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }
+const title = { display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, fontWeight: 600, color: C.label }
+const dot = { width: 8, height: 8, borderRadius: '50%', background: C.brand, display: 'inline-block' }
+const btn = { padding: '4px 12px', borderRadius: 6, border: '1px solid ' + C.border2, background: C.bg2, color: C.label, cursor: 'pointer', fontSize: 12 }
+const btnPrimary = { padding: '5px 14px', borderRadius: 6, border: 'none', background: C.brand, color: '#fff', cursor: 'pointer', fontSize: 12, fontWeight: 500 }
+const btnDanger = { padding: '3px 10px', borderRadius: 6, border: '1px solid ' + C.error, background: 'transparent', color: C.error, cursor: 'pointer', fontSize: 12 }
+const muted = { color: C.label2, fontSize: 13 }
+const emptyBox = { padding: '18px', textAlign: 'center', color: C.label2, fontSize: 13, border: '1px dashed ' + C.border2, borderRadius: 8 }
+const input = { padding: '5px 8px', borderRadius: 6, border: '1px solid ' + C.border2, background: C.bg2, color: C.label, fontSize: 12, flex: 1, minWidth: 0 }
+const rowGap = { display: 'flex', gap: 8, alignItems: 'center' }
+const badge = { display: 'inline-block', padding: '1px 7px', borderRadius: 999, fontSize: 11, fontWeight: 500, marginLeft: 6 }
+const mono = { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 12 }
+
+// item card
+const itemCard = {
+  background: C.bg2,
+  border: '1px solid ' + C.border,
+  borderRadius: 8,
+  padding: '9px 12px',
+  marginBottom: 7,
+  cursor: 'pointer',
+  transition: 'border-color .15s',
+}
+const itemTop = { display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }
+const itemName = { fontWeight: 600, fontSize: 13, color: C.label, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }
+const itemDesc = { fontSize: 12, color: C.label2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginTop: 3 }
+const itemDetail = { marginTop: 7, paddingTop: 7, borderTop: '1px dashed ' + C.border2, fontSize: 12, color: C.label2, display: 'flex', flexDirection: 'column', gap: 4 }
+const detailRow = { display: 'flex', gap: 6, alignItems: 'flex-start' }
+const detailLabel = { color: C.label2, minWidth: 46, flexShrink: 0 }
+const detailValue = { color: C.label, wordBreak: 'break-all', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 11.5 }
+const chevron = { color: C.label2, fontSize: 12, flexShrink: 0, transition: 'transform .15s', marginLeft: 'auto' }
 
 function useAsync<T>(fn: () => Promise<T>, deps: unknown[]): {
   data: T | null
@@ -118,140 +135,183 @@ function useAsync<T>(fn: () => Promise<T>, deps: unknown[]): {
   const [error, setError] = React.useState<string | null>(null)
   const [loading, setLoading] = React.useState(true)
   const [tick, setTick] = React.useState(0)
+  const key = JSON.stringify(deps || [])
   React.useEffect(() => {
     let alive = true
     setLoading(true)
     fn()
       .then((v) => { if (alive) { setData(v); setError(null) } })
-      .catch((e) => { if (alive) setError(String(e?.message ?? e)) })
+      .catch((e) => { if (alive) setError(String((e && (e as Error).message) || e)) })
       .finally(() => { if (alive) setLoading(false) })
     return () => { alive = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [...deps, tick])
+  }, [key, tick])
   return { data, error, loading, reload: () => setTick((t) => t + 1) }
 }
 
-function PresetsPanel({ host }: { host: ConnectionHandle }) {
-  const t = useLocale()
-  const { data, error, loading, reload } = useAsync(async () => {
+function trustBadge(trust: string | null): React.ReactElement | null {
+  if (trust === 'system') {
+    return React.createElement('span', { style: Object.assign({}, badge, { background: C.bg, color: C.label2, border: '1px solid ' + C.border2 }) }, en.system)
+  }
+  if (trust === 'user') {
+    return React.createElement('span', { style: Object.assign({}, badge, { background: C.brand + '22', color: C.brand }) }, en.user)
+  }
+  return null
+}
+
+function PresetCard(props: { preset: PresetSummary }): React.ReactElement {
+  const p = props.preset
+  const [open, setOpen] = React.useState(false)
+  const top = React.createElement('div', { style: itemTop },
+    React.createElement('span', { style: itemName }, p.id),
+    trustBadge(p.trust),
+    React.createElement('span', { style: chevron }, open ? '▾' : '▸'))
+  const desc = React.createElement('div', { style: itemDesc, title: p.description || '' }, p.description || '')
+  let detail: React.ReactElement | null = null
+  if (open) {
+    const rows: React.ReactElement[] = []
+    if (p.path) rows.push(React.createElement('div', { key: 'path', style: detailRow },
+      React.createElement('span', { style: detailLabel }, en.path),
+      React.createElement('span', { style: detailValue }, p.path)))
+    if (p.description) rows.push(React.createElement('div', { key: 'desc', style: detailRow },
+      React.createElement('span', { style: detailLabel }, en.name),
+      React.createElement('span', { style: Object.assign({}, detailValue, { fontFamily: 'inherit', fontSize: 12 }) }, p.description)))
+    if (p.broken) rows.push(React.createElement('div', { key: 'broken', style: detailRow },
+      React.createElement('span', { style: detailLabel }, en.broken),
+      React.createElement('span', { style: Object.assign({}, detailValue, { color: C.error }) }, p.broken)))
+    detail = React.createElement('div', { style: itemDetail }, rows)
+  }
+  return React.createElement('div', { style: itemCard, onClick: () => setOpen(!open), title: en.clickHint }, top, desc, detail)
+}
+
+function SkillCard(props: { skill: SkillSummary }): React.ReactElement {
+  const k = props.skill
+  const [open, setOpen] = React.useState(false)
+  const srcBadge = React.createElement('span', { style: Object.assign({}, badge, { background: C.bg, color: C.label2, border: '1px solid ' + C.border2 }) }, k.source || '')
+  const top = React.createElement('div', { style: itemTop },
+    React.createElement('span', { style: itemName }, k.name),
+    srcBadge,
+    React.createElement('span', { style: chevron }, open ? '▾' : '▸'))
+  const desc = React.createElement('div', { style: itemDesc, title: k.description || '' }, k.description || '')
+  let detail: React.ReactElement | null = null
+  if (open) {
+    const rows: React.ReactElement[] = []
+    if (k.provider) rows.push(React.createElement('div', { key: 'provider', style: detailRow },
+      React.createElement('span', { style: detailLabel }, en.provider),
+      React.createElement('span', { style: detailValue }, k.provider)))
+    if (k.source) rows.push(React.createElement('div', { key: 'source', style: detailRow },
+      React.createElement('span', { style: detailLabel }, en.source),
+      React.createElement('span', { style: detailValue }, k.source)))
+    if (k.whenToUse) rows.push(React.createElement('div', { key: 'when', style: detailRow },
+      React.createElement('span', { style: detailLabel }, en.appliesTo),
+      React.createElement('span', { style: Object.assign({}, detailValue, { fontFamily: 'inherit', fontSize: 12 }) }, k.whenToUse)))
+    if (k.description) rows.push(React.createElement('div', { key: 'desc', style: detailRow },
+      React.createElement('span', { style: detailLabel }, en.name),
+      React.createElement('span', { style: Object.assign({}, detailValue, { fontFamily: 'inherit', fontSize: 12 }) }, k.description)))
+    detail = React.createElement('div', { style: itemDetail }, rows)
+  }
+  return React.createElement('div', { style: itemCard, onClick: () => setOpen(!open), title: en.clickHint }, top, desc, detail)
+}
+
+function PresetsPanel(): React.ReactElement {
+  const state = useAsync(async () => {
     const r = await host.call('asm.presets.list', {}) as { ok: boolean; items?: PresetSummary[]; error?: string }
-    if (!r.ok) throw new Error(r.error ?? 'error')
-    return r.items ?? []
+    if (!r || !r.ok) throw new Error((r && r.error) || 'error')
+    return r.items || []
   }, [])
+  const data = state.data || []
   const [copyFrom, setCopyFrom] = React.useState('')
   const [newId, setNewId] = React.useState('')
   const [newName, setNewName] = React.useState('')
-
-  async function doCopy() {
+  async function doCopy(): Promise<void> {
     if (!copyFrom || !newId) return
     await host.call('asm.presets.copy', { from: copyFrom, id: newId, name: newName || undefined })
     setCopyFrom(''); setNewId(''); setNewName('')
-    reload()
+    state.reload()
   }
-  async function doRemove(id: string) {
-    if (!confirm(`Remove preset ${id}?`)) return
+  async function doRemove(id: string): Promise<void> {
+    if (!window.confirm('Remove preset ' + id + '?')) return
     await host.call('asm.presets.remove', { id })
-    reload()
+    state.reload()
   }
 
-  return React.createElement('div', { style: s.section },
-    React.createElement('div', { style: s.row },
-      React.createElement('strong', null, t.presets),
-      React.createElement('button', { style: s.btn, onClick: reload }, t.refresh),
-    ),
-    loading && React.createElement('div', { style: s.muted }, t.loading),
-    error && React.createElement('div', { style: s.muted }, `${t.error}: ${error}`),
-    !loading && !error && (data?.length
-      ? React.createElement('table', { style: s.table },
-          React.createElement('thead', null,
-            React.createElement('tr', null,
-              React.createElement('th', { style: s.th }, t.id),
-              React.createElement('th', { style: s.th }, t.name),
-              React.createElement('th', { style: s.th }, t.trust),
-              React.createElement('th', { style: s.th }, t.path),
-              React.createElement('th', { style: s.th }, '')),
-          ),
-          React.createElement('tbody', null,
-            data.map((p) => React.createElement('tr', { key: p.id },
-              React.createElement('td', { style: s.td }, p.id),
-              React.createElement('td', { style: s.td }, p.name ?? ''),
-              React.createElement('td', { style: s.td }, p.trust ?? ''),
-              React.createElement('td', { style: s.td }, p.path ?? ''),
-              React.createElement('td', { style: s.td },
-                React.createElement('button', { style: s.btn, onClick: () => doRemove(p.id) }, t.remove),
-              ),
-            )),
-          ),
-        )
-      : React.createElement('div', { style: s.muted }, t.empty)
-    ),
-    React.createElement('div', { style: s.row },
-      React.createElement('input', { style: s.input, placeholder: t.copyFrom, value: copyFrom, onChange: (e: any) => setCopyFrom(e.target.value) }),
-      React.createElement('input', { style: s.input, placeholder: t.newId, value: newId, onChange: (e: any) => setNewId(e.target.value) }),
-      React.createElement('input', { style: s.input, placeholder: t.copyName, value: newName, onChange: (e: any) => setNewName(e.target.value) }),
-      React.createElement('button', { style: s.btn, onClick: doCopy }, t.doCopy),
-    ),
-  )
+  const header = React.createElement('div', { style: cardHead },
+    React.createElement('div', { style: title },
+      React.createElement('span', { style: dot }),
+      React.createElement('span', null, en.presets),
+      React.createElement('span', { style: muted }, '(' + data.length + ')')),
+    React.createElement('button', { style: btn, onClick: state.reload }, '↻ ' + en.refresh))
+
+  let body: React.ReactElement | React.ReactElement[]
+  if (state.loading) {
+    body = React.createElement('div', { style: muted }, en.loading)
+  } else if (state.error) {
+    body = React.createElement('div', { style: Object.assign({}, muted, { color: C.error }) }, en.error + ': ' + state.error)
+  } else if (!data.length) {
+    body = React.createElement('div', { style: emptyBox }, en.empty)
+  } else {
+    body = data.map((p) => React.createElement(PresetCard, { key: p.id, preset: p }))
+  }
+
+  const copyRow = React.createElement('div', { style: Object.assign({}, rowGap, { marginTop: 10 }) },
+    React.createElement('input', { style: input, placeholder: en.copyFrom, value: copyFrom, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setCopyFrom(e.target.value) }),
+    React.createElement('input', { style: input, placeholder: en.newId, value: newId, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setNewId(e.target.value) }),
+    React.createElement('input', { style: input, placeholder: en.copyName, value: newName, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setNewName(e.target.value) }),
+    React.createElement('button', { style: btnPrimary, onClick: doCopy }, en.doCopy))
+
+  return React.createElement('div', { style: card }, header, body, copyRow)
 }
 
-function SkillsPanel({ host }: { host: ConnectionHandle }) {
-  const t = useLocale()
-  const { data, error, loading, reload } = useAsync(async () => {
-    const r = await host.call('asm.skills.list', {}) as { ok: boolean; items?: SkillSummary[]; error?: string }
-    if (!r.ok) throw new Error(r.error ?? 'error')
-    return r.items ?? []
-  }, [])
+function SkillsPanel(props: { sessionId: string | undefined }): React.ReactElement {
+  const sessionId = props.sessionId
+  const state = useAsync(async () => {
+    if (!sessionId) return [] as SkillSummary[]
+    const r = await host.call('asm.skills.list', { sessionId }) as { ok: boolean; items?: SkillSummary[]; error?: string }
+    if (!r || !r.ok) throw new Error((r && r.error) || 'error')
+    return r.items || []
+  }, [sessionId])
+  const data = state.data || []
 
-  return React.createElement('div', { style: s.section },
-    React.createElement('div', { style: s.row },
-      React.createElement('strong', null, t.skills),
-      React.createElement('button', { style: s.btn, onClick: reload }, t.refresh),
-    ),
-    loading && React.createElement('div', { style: s.muted }, t.loading),
-    error && React.createElement('div', { style: s.muted }, `${t.error}: ${error}`),
-    !loading && !error && (data?.length
-      ? React.createElement('table', { style: s.table },
-          React.createElement('thead', null,
-            React.createElement('tr', null,
-              React.createElement('th', { style: s.th }, t.name),
-              React.createElement('th', { style: s.th }, t.description),
-              React.createElement('th', { style: s.th }, t.provider),
-              React.createElement('th', { style: s.th }, t.source)),
-          ),
-          React.createElement('tbody', null,
-            data.map((k) => React.createElement('tr', { key: k.name },
-              React.createElement('td', { style: s.td }, k.name),
-              React.createElement('td', { style: s.td }, k.description ?? ''),
-              React.createElement('td', { style: s.td }, k.provider ?? ''),
-              React.createElement('td', { style: s.td }, k.source ?? ''),
-            )),
-          ),
-        )
-      : React.createElement('div', { style: s.muted }, t.empty)
-    ),
-  )
-}
+  const header = React.createElement('div', { style: cardHead },
+    React.createElement('div', { style: title },
+      React.createElement('span', { style: dot }),
+      React.createElement('span', null, en.skills),
+      React.createElement('span', { style: muted }, '(' + data.length + ')')),
+    React.createElement('button', { style: btn, onClick: state.reload }, '↻ ' + en.refresh))
 
-// Locale hook: reads the plugin's own dictionary registered via ctx.locale.
-function useLocale() {
-  // Minimal: returns `en` merged with `zh` based on runtime locale snapshot.
-  // A real build wires ctx.locale.bind(NS); here we keep it self-contained.
-  return { ...en, ...zh }
+  let body: React.ReactElement | React.ReactElement[]
+  if (state.loading) {
+    body = React.createElement('div', { style: muted }, en.loading)
+  } else if (state.error) {
+    body = React.createElement('div', { style: Object.assign({}, muted, { color: C.error }) }, en.error + ': ' + state.error)
+  } else if (!data.length) {
+    body = React.createElement('div', { style: emptyBox }, en.empty)
+  } else {
+    body = data.map((k) => React.createElement(SkillCard, { key: k.name, skill: k }))
+  }
+
+  return React.createElement('div', { style: card }, header, body)
 }
 
 /**
  * Settings section component. Props are provided by the settings shell Slot.
  */
-export function AgentSkillSection(_props: unknown) {
-  // Obtain the connection handle through the Slot's inject contract at the
-  // panel level. The settings shell passes a standard props object; we read
-  // the connection from a module-level closure set in apply().
-  const host = sectionHost!
-  return React.createElement('div', { style: s.wrap },
-    React.createElement('h2', null, en.title),
-    React.createElement(PresetsPanel, { host }),
-    React.createElement(SkillsPanel, { host }),
-  )
+export function AgentSkillSection(props: unknown): React.ReactElement {
+  // useSessions is a selector hook: useSessions(s => s.current)
+  let current: string | undefined
+  try {
+    const p = props as { useSessions?: (sel: (st: { current?: string }) => unknown) => unknown }
+    current = typeof p.useSessions === 'function'
+      ? p.useSessions((st) => (st && st.current) || undefined) as string | undefined
+      : undefined
+  } catch {
+    current = undefined
+  }
+  return React.createElement('div', { style: { padding: 4, maxWidth: 880 } },
+    React.createElement('h2', { style: { fontSize: 18, fontWeight: 600, margin: '0 0 4px', color: C.label } }, en.title),
+    React.createElement('div', { style: Object.assign({}, muted, { marginBottom: 14 }) }, en.subtitle),
+    React.createElement(PresetsPanel, null),
+    React.createElement(SkillsPanel, { sessionId: current }))
 }
 
 // Module-level handle populated by apply() so the section component can reach
