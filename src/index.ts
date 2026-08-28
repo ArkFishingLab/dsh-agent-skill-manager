@@ -17,12 +17,12 @@ export const inject = ['agentPresets', 'skills']
  */
 export interface PresetSummary {
   id: string
-  trust?: string
+  trust: string | null
   path: string
-  name?: string
-  description?: string
-  order?: number
-  broken?: string
+  name: string | null
+  description: string | null
+  order: number | null
+  broken: string | null
 }
 
 /**
@@ -33,11 +33,11 @@ export interface PresetSummary {
 export interface SkillSummary {
   name: string
   description: string
-  whenToUse?: string
-  modelInvocable?: boolean
-  userInvocable?: boolean
-  source?: string
-  provider?: string
+  whenToUse: string | null
+  modelInvocable: boolean | null
+  userInvocable: boolean | null
+  source: string | null
+  provider: string | null
 }
 
 /**
@@ -54,17 +54,17 @@ function summarizePreset(raw: unknown): PresetSummary | null {
   return {
     id,
     path,
-    trust: typeof r.trust === 'string' ? r.trust : undefined,
-    name: typeof r.name === 'string' ? r.name : undefined,
-    description: typeof r.description === 'string' ? r.description : undefined,
-    order: typeof r.order === 'number' ? r.order : undefined,
-    broken: typeof r.broken === 'string' ? r.broken : undefined,
+    trust: typeof r.trust === 'string' ? r.trust : null,
+    name: typeof r.name === 'string' ? r.name : null,
+    description: typeof r.description === 'string' ? r.description : null,
+    order: typeof r.order === 'number' ? r.order : null,
+    broken: typeof r.broken === 'string' ? r.broken : null,
   }
 }
 
 /** `source` is `SkillSource = string-literal-union | (string & {})`. */
-function asString(v: unknown): string | undefined {
-  return typeof v === 'string' ? v : undefined
+function asString(v: unknown): string | null {
+  return typeof v === 'string' ? v : null
 }
 
 function summarizeSkill(raw: unknown): SkillSummary | null {
@@ -78,8 +78,8 @@ function summarizeSkill(raw: unknown): SkillSummary | null {
     name,
     description,
     whenToUse: asString(r.whenToUse),
-    modelInvocable: typeof inv?.modelInvocable === 'boolean' ? inv.modelInvocable : undefined,
-    userInvocable: typeof inv?.userInvocable === 'boolean' ? inv.userInvocable : undefined,
+    modelInvocable: typeof inv?.modelInvocable === 'boolean' ? inv.modelInvocable : null,
+    userInvocable: typeof inv?.userInvocable === 'boolean' ? inv.userInvocable : null,
     source: asString(r.source),
     provider: asString(r.provider),
   }

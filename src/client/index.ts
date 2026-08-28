@@ -78,21 +78,21 @@ const zh: typeof en = {
 
 interface PresetSummary {
   id: string
-  trust?: string
+  trust: string | null
   path: string
-  name?: string
-  description?: string
-  order?: number
-  broken?: string
+  name: string | null
+  description: string | null
+  order: number | null
+  broken: string | null
 }
 interface SkillSummary {
   name: string
   description: string
-  whenToUse?: string
-  modelInvocable?: boolean
-  userInvocable?: boolean
-  source?: string
-  provider?: string
+  whenToUse: string | null
+  modelInvocable: boolean | null
+  userInvocable: boolean | null
+  source: string | null
+  provider: string | null
 }
 
 /** Small inline styles so we ship zero CSS modules and stay dependency-free. */
