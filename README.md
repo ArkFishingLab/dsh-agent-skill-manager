@@ -40,7 +40,7 @@ dsh plugin --profile web add dsh-agent-skill-manager
 从 GitHub 安装：
 
 ```sh
-dsh plugin --profile web add "github:YOUR_USERNAME/dsh-agent-skill-manager#main"
+dsh plugin --profile web add "github:ArkFishingLab/dsh-agent-skill-manager#main"
 ```
 
 > 需要 dsh web 0.1.0-rc.6 或更新版本。
@@ -86,8 +86,8 @@ npm publish
 2. 在 awesome-dsh-plugin 仓库提 PR，加一个文件 `data/plugins/<owner>__<repo>.yml`：
 
 ```yaml
-url: https://github.com/YOUR_USERNAME/dsh-agent-skill-manager
-name: YOUR_USERNAME/dsh-agent-skill-manager
+url: https://github.com/ArkFishingLab/dsh-agent-skill-manager
+name: ArkFishingLab/dsh-agent-skill-manager
 category: ui
 description:
   en: Agent & Skill management UI — list presets and skills from Settings.
