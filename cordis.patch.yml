@@ -1,0 +1,6 @@
+# Host composition patch for dsh-agent-skill-manager.
+# Applied by the profile bundle layer when this package is installed via
+# `dsh plugin add`. Inserts one plugin row whose id matches the package id.
+- insert:
+    - id: agent-skill-manager
+      name: dsh-agent-skill-manager

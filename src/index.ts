@@ -10,47 +10,78 @@
 /** Services required at activation time. */
 export const inject = ['agentPresets', 'skills']
 
-/** Shape of one agent preset, projected to plain JSON for the UI. */
+/**
+ * Shape of one agent preset, projected to plain JSON for the UI. Mirrors the
+ * real `AgentPreset` interface (packages/preset/agent-presets) but strips it to
+ * scalar leaves safe to cross the Client→Host RPC boundary.
+ */
 export interface PresetSummary {
   id: string
+  trust?: string
+  path: string
   name?: string
-  path?: string
   description?: string
-}
-
-/** Shape of one skill, projected to plain JSON for the UI. */
-export interface SkillSummary {
-  name: string
-  description?: string
-  source?: string
+  order?: number
+  broken?: string
 }
 
 /**
- * Normalize a live preset record to plain JSON. Keeps only scalar leaves so the
- * value stays safe to cross the Client→Host RPC boundary.
+ * Shape of one skill, projected to plain JSON for the UI. Mirrors the real
+ * `SkillSummary` interface (packages/skill/skill) stripped to scalar leaves.
+ * `source` and `provider` are string literals in the real type.
+ */
+export interface SkillSummary {
+  name: string
+  description: string
+  whenToUse?: string
+  modelInvocable?: boolean
+  userInvocable?: boolean
+  source?: string
+  provider?: string
+}
+
+/**
+ * Normalize a live `AgentPreset` record to plain JSON. `path` is required on
+ * the real type; if it is somehow absent we drop the entry rather than emit a
+ * half-shaped object.
  */
 function summarizePreset(raw: unknown): PresetSummary | null {
   if (raw === null || typeof raw !== 'object') return null
   const r = raw as Record<string, unknown>
-  const id = typeof r.id === 'string' ? r.id : typeof r.name === 'string' ? r.name : ''
-  if (!id) return null
+  const id = typeof r.id === 'string' ? r.id : ''
+  const path = typeof r.path === 'string' ? r.path : ''
+  if (!id || !path) return null
   return {
     id,
+    path,
+    trust: typeof r.trust === 'string' ? r.trust : undefined,
     name: typeof r.name === 'string' ? r.name : undefined,
-    path: typeof r.path === 'string' ? r.path : undefined,
     description: typeof r.description === 'string' ? r.description : undefined,
+    order: typeof r.order === 'number' ? r.order : undefined,
+    broken: typeof r.broken === 'string' ? r.broken : undefined,
   }
+}
+
+/** `source` is `SkillSource = string-literal-union | (string & {})`. */
+function asString(v: unknown): string | undefined {
+  return typeof v === 'string' ? v : undefined
 }
 
 function summarizeSkill(raw: unknown): SkillSummary | null {
   if (raw === null || typeof raw !== 'object') return null
   const r = raw as Record<string, unknown>
   const name = typeof r.name === 'string' ? r.name : ''
+  const description = typeof r.description === 'string' ? r.description : ''
   if (!name) return null
+  const inv = r.invocation as Record<string, unknown> | undefined
   return {
     name,
-    description: typeof r.description === 'string' ? r.description : undefined,
-    source: typeof r.source === 'string' ? r.source : undefined,
+    description,
+    whenToUse: asString(r.whenToUse),
+    modelInvocable: typeof inv?.modelInvocable === 'boolean' ? inv.modelInvocable : undefined,
+    userInvocable: typeof inv?.userInvocable === 'boolean' ? inv.userInvocable : undefined,
+    source: asString(r.source),
+    provider: asString(r.provider),
   }
 }
 

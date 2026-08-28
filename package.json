@@ -1,23 +1,27 @@
 {
   "name": "dsh-agent-skill-manager",
   "version": "0.1.0",
-  "description": "Agent & Skill management UI for DeepSeek Harness: list presets, manage skills from settings.",
+  "description": "Agent & Skill management UI for DeepSeek Harness: list agent presets and skills from Settings.",
   "type": "module",
   "main": "lib/index.js",
-  "types": "lib/types/index.d.ts",
+  "types": "lib/index.d.ts",
   "exports": {
     ".": {
-      "types": "./lib/types/index.d.ts",
+      "types": "./lib/index.d.ts",
       "default": "./lib/index.js"
     },
     "./client": {
-      "types": "./lib/types/client/index.d.ts",
+      "types": "./lib/client.d.ts",
       "default": "./lib/client.js"
     },
+    "./cordis.patch.yml": "./cordis.patch.yml",
     "./src/*": "./src/*",
     "./package.json": "./package.json"
   },
   "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
     "client": {
       "inject": [
         "@deepseek-ai/dsh-client-connection",
@@ -27,18 +31,6 @@
         "@deepseek-ai/dsh-api-remotes"
       ],
       "platform": "web"
-    },
-    "plugin": {
-      "name": "Agent & Skill Manager",
-      "summary": "Manage agent presets and skills from Settings UI.",
-      "version": "1.0.0",
-      "license": "MIT",
-      "homepage": "https://github.com/YOUR_USERNAME/dsh-agent-skill-manager",
-      "repository": "https://github.com/YOUR_USERNAME/dsh-agent-skill-manager",
-      "tags": ["dsh-plugin", "deepseek-harness", "agent-management", "skill-management"]
-    },
-    "catalog": {
-      "schemaVersion": 1
     }
   },
   "scripts": {
@@ -47,13 +39,18 @@
     "typecheck": "tsc --noEmit"
   },
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/YOUR_USERNAME/dsh-agent-skill-manager.git"
+  },
+  "keywords": ["dsh-plugin", "deepseek-harness", "agent-management", "skill-management"],
   "peerDependencies": {
-    "@deepseek-ai/cordis": "workspace:^",
-    "@deepseek-ai/dsh-api-remotes": "workspace:^",
-    "@deepseek-ai/dsh-client-connection": "workspace:^",
-    "@deepseek-ai/dsh-client-locale": "workspace:^",
-    "@deepseek-ai/dsh-client-runtime": "workspace:^",
-    "@deepseek-ai/dsh-client-ui-settings": "workspace:^"
+    "@deepseek-ai/cordis": ">=0.1.0-rc.1 <0.1.0 || >=0.1.0-rc.1 <0.2.0-0",
+    "@deepseek-ai/dsh-api-remotes": ">=0.1.0-rc.1 <0.1.0 || >=0.1.0-rc.1 <0.2.0-0",
+    "@deepseek-ai/dsh-client-connection": ">=0.1.0-rc.1 <0.1.0 || >=0.1.0-rc.1 <0.2.0-0",
+    "@deepseek-ai/dsh-client-locale": ">=0.1.0-rc.1 <0.1.0 || >=0.1.0-rc.1 <0.2.0-0",
+    "@deepseek-ai/dsh-client-runtime": ">=0.1.0-rc.1 <0.1.0 || >=0.1.0-rc.1 <0.2.0-0",
+    "@deepseek-ai/dsh-client-ui-settings": ">=0.1.0-rc.1 <0.1.0 || >=0.1.0-rc.1 <0.2.0-0"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "workspace:^",
@@ -73,7 +70,9 @@
   },
   "files": [
     "lib/index.js",
+    "lib/index.d.ts",
     "lib/client.js",
-    "lib/types/**/*.d.ts"
+    "lib/client.d.ts",
+    "cordis.patch.yml"
   ]
 }
