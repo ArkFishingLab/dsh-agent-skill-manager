@@ -1,0 +1,5 @@
+# Dev-only patch overlay: add this plugin to the web profile during development.
+# Apply with:  dsh web --patch ./cordis.dev.yml
+- insert:
+    - id: agent-skill-manager
+      name: dsh-agent-skill-manager
