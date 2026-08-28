@@ -8,7 +8,7 @@
  */
 
 /** Services required at activation time. */
-export const inject = ['agentPresets', 'skills']
+export const inject = ['agentPresets', 'skills', 'agents']
 
 /**
  * Shape of one agent preset, projected to plain JSON for the UI. Mirrors the
@@ -145,7 +145,16 @@ export function apply(ctx: any): void {
     if (skills === undefined || typeof skills.list !== 'function') {
       return { ok: false, error: 'skills service unavailable', items: [] }
     }
-    const raw = await skills.list({})
+    // Resolve the calling agent so skill lookup sees the session's layered
+    // registry. Preset-injected skills (cordis's skill-filesystem row,
+    // beisen-* session skills) live in the scope chain, not the global layer —
+    // `{}` reads global alone and returns nothing.
+    const agents = ctx.get('agents') as
+      | { currentInitiator?: () => { session?: { header?: { cwd?: string } } } | undefined }
+      | undefined
+    const agent = agents?.currentInitiator?.()
+    const cwd = agent?.session?.header?.cwd
+    const raw = await skills.list({ cwd, scope: agent })
     const items = (Array.isArray(raw) ? raw : [])
       .map(summarizeSkill)
       .filter((x): x is SkillSummary => x !== null)
